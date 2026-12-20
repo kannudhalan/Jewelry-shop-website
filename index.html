@@ -136,13 +136,17 @@
                     <a href="#care-guide" class="hover:text-maroon transition-colors py-1">Care Guide</a>
                 </nav>
 
-                <!-- Search, Wishlist & Cart Controls -->
+                <!-- Google sign-in, search, wishlist & cart controls -->
                 <div class="flex items-center gap-2 sm:gap-3">
                     <!-- Search Bar (Desktop) -->
                     <div class="hidden md:flex items-center bg-cream/90 border border-gold/30 rounded-full px-3.5 py-1.5 focus-within:border-maroon transition-colors w-44 lg:w-56">
                         <i class="fa-solid fa-magnifying-glass text-muted text-xs mr-2"></i>
                         <input type="text" id="searchInput" placeholder="Search haram, jhumka..." class="bg-transparent text-xs sm:text-sm text-charcoal placeholder-muted/70 focus:outline-none w-full">
                     </div>
+
+                    <button id="googleAuthButton" onclick="handleGoogleAuthClick()" class="flex items-center gap-1.5 px-3 py-2 rounded-full border border-gold/40 bg-white hover:bg-cream text-maroon text-xs font-semibold transition-all" aria-label="Sign in with Google">
+                        <i class="fa-brands fa-google text-red-600"></i><span id="googleAuthLabel" class="hidden sm:inline">Sign in</span>
+                    </button>
 
                     <!-- Shopping Cart Drawer Trigger -->
                     <button onclick="openCartDrawer()" aria-label="Open Shopping Bag" class="relative flex items-center gap-2 bg-maroon hover:bg-maroon-light text-ivory px-3.5 py-2 rounded-full transition-all shadow-sm">
@@ -618,6 +622,11 @@
                 </div>
             </div>
 
+            <button onclick="startRazorpayTestCheckout()" class="w-full bg-blue-900 hover:bg-blue-950 text-white font-bold py-3.5 rounded-full text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition-all">
+                <i class="fa-regular fa-credit-card text-lg"></i>
+                <span>Pay Securely (Razorpay Test)</span>
+            </button>
+
             <button onclick="placeWhatsAppOrder()" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-3.5 rounded-full text-xs uppercase tracking-wider shadow-md flex items-center justify-center gap-2 transition-all">
                 <i class="fa-brands fa-whatsapp text-lg"></i>
                 <span>Place Order via WhatsApp</span>
@@ -637,6 +646,12 @@
             <p id="toastMessage" class="text-xs sm:text-sm font-medium leading-snug"></p>
         </div>
     </div>
+
+    <!-- Firebase Authentication and Razorpay Checkout SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script src="/firebase-config.js"></script>
 
     <!-- JavaScript Application Logic -->
     <script>
@@ -927,115 +942,21 @@
             document.getElementById('displayGuideUpi').textContent = shopSettings.upiId;
         }
 
-        // Custom SVG or Uploaded Photo Renderer
+        // Render real product photographs in the catalog and quick-view cards.
         function getProductVisualHTML(product, sizeClass = 'w-44 h-36') {
-            if (product.customImage) {
-                return `<img src="${product.customImage}" alt="${product.name}" class="${sizeClass} mx-auto object-cover rounded-2xl border border-gold/40 shadow-md group-hover:scale-105 transition-transform duration-500">`;
-            }
-
-            const type = product.svgType || 'haram';
-            const uid = `${type}-${product.id}-${Math.floor(Math.random()*10000)}`;
-            const defs = `
-                <defs>
-                    <linearGradient id="g-${uid}" x1="0%" y1="0%" x2="100%" y2="100%">
-                        <stop offset="0%" stop-color="#F7E596"/>
-                        <stop offset="45%" stop-color="#D4AF37"/>
-                        <stop offset="80%" stop-color="#9E7312"/>
-                        <stop offset="100%" stop-color="#F3E5AB"/>
-                    </linearGradient>
-                    <radialGradient id="r-${uid}" cx="35%" cy="35%" r="65%">
-                        <stop offset="0%" stop-color="#FF6B8B"/>
-                        <stop offset="60%" stop-color="#9B111E"/>
-                        <stop offset="100%" stop-color="#4A0404"/>
-                    </radialGradient>
-                    <radialGradient id="e-${uid}" cx="35%" cy="35%" r="65%">
-                        <stop offset="0%" stop-color="#5CE68A"/>
-                        <stop offset="60%" stop-color="#046307"/>
-                        <stop offset="100%" stop-color="#013220"/>
-                    </radialGradient>
-                </defs>
-            `;
-
-            const shapes = {
-                haram: `
-                    <path d="M 45 20 C 45 115, 155 115, 155 20" fill="none" stroke="url(#g-${uid})" stroke-width="8" stroke-linecap="round"/>
-                    <circle cx="100" cy="112" r="24" fill="url(#g-${uid})" stroke="#6B4C06" stroke-width="1.5"/>
-                    <circle cx="100" cy="112" r="16" fill="#4A0E17"/>
-                    <circle cx="100" cy="112" r="8" fill="url(#r-${uid})"/>
-                    <circle cx="82" cy="112" r="3.5" fill="url(#e-${uid})"/>
-                    <circle cx="118" cy="112" r="3.5" fill="url(#e-${uid})"/>
-                    <circle cx="100" cy="144" r="4.5" fill="#FAF7F2" stroke="#D4AF37"/>
-                    <circle cx="88" cy="140" r="3.5" fill="#FAF7F2" stroke="#D4AF37"/>
-                    <circle cx="112" cy="140" r="3.5" fill="#FAF7F2" stroke="#D4AF37"/>
-                `,
-                jhumka: `
-                    <g transform="translate(68, 30)">
-                        <circle cx="0" cy="15" r="13" fill="url(#g-${uid})" stroke="#6B4C06"/>
-                        <circle cx="0" cy="15" r="5" fill="url(#r-${uid})"/>
-                        <path d="M -20 58 C -20 32, 20 32, 20 58 Z" fill="url(#g-${uid})" stroke="#6B4C06"/>
-                        <circle cx="-12" cy="64" r="3" fill="#FAF7F2"/><circle cx="0" cy="66" r="3.5" fill="url(#e-${uid})"/><circle cx="12" cy="64" r="3" fill="#FAF7F2"/>
-                    </g>
-                    <g transform="translate(132, 42)">
-                        <circle cx="0" cy="15" r="13" fill="url(#g-${uid})" stroke="#6B4C06"/>
-                        <circle cx="0" cy="15" r="5" fill="url(#r-${uid})"/>
-                        <path d="M -20 58 C -20 32, 20 32, 20 58 Z" fill="url(#g-${uid})" stroke="#6B4C06"/>
-                        <circle cx="-12" cy="64" r="3" fill="#FAF7F2"/><circle cx="0" cy="66" r="3.5" fill="url(#e-${uid})"/><circle cx="12" cy="64" r="3" fill="#FAF7F2"/>
-                    </g>
-                `,
-                kada: `
-                    <ellipse cx="90" cy="82" rx="44" ry="36" fill="none" stroke="url(#g-${uid})" stroke-width="11"/>
-                    <ellipse cx="112" cy="96" rx="44" ry="36" fill="none" stroke="url(#g-${uid})" stroke-width="11"/>
-                    <circle cx="90" cy="46" r="6" fill="url(#r-${uid})" stroke="#F3E5AB"/>
-                    <circle cx="112" cy="60" r="6" fill="url(#e-${uid})" stroke="#F3E5AB"/>
-                `,
-                vanki: `
-                    <path d="M 45 55 L 100 118 L 155 55" fill="none" stroke="url(#g-${uid})" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-                    <circle cx="100" cy="116" r="14" fill="url(#g-${uid})" stroke="#6B4C06"/>
-                    <circle cx="100" cy="116" r="6" fill="url(#r-${uid})"/>
-                    <circle cx="72" cy="85" r="4" fill="url(#e-${uid})"/>
-                    <circle cx="128" cy="85" r="4" fill="url(#e-${uid})"/>
-                `,
-                choker: `
-                    <path d="M 40 50 Q 100 105 160 50" fill="none" stroke="url(#g-${uid})" stroke-width="14" stroke-linecap="round"/>
-                    <circle cx="62" cy="67" r="7" fill="#F3E5AB" stroke="#8A6208"/>
-                    <circle cx="80" cy="76" r="7" fill="#F3E5AB" stroke="#8A6208"/>
-                    <circle cx="100" cy="80" r="9" fill="url(#r-${uid})" stroke="#F3E5AB" stroke-width="1.5"/>
-                    <circle cx="120" cy="76" r="7" fill="#F3E5AB" stroke="#8A6208"/>
-                    <circle cx="138" cy="67" r="7" fill="#F3E5AB" stroke="#8A6208"/>
-                    <circle cx="100" cy="100" r="5" fill="url(#e-${uid})"/>
-                `,
-                bridal: `
-                    <path d="M 55 30 Q 100 75 145 30" fill="none" stroke="url(#g-${uid})" stroke-width="7" stroke-linecap="round"/>
-                    <path d="M 40 30 C 40 120, 160 120, 160 30" fill="none" stroke="url(#g-${uid})" stroke-width="8" stroke-linecap="round"/>
-                    <circle cx="100" cy="102" r="18" fill="url(#g-${uid})" stroke="#6B4C06"/>
-                    <circle cx="100" cy="102" r="7" fill="url(#r-${uid})"/>
-                    <path d="M 55 135 Q 100 155 145 135" fill="none" stroke="url(#g-${uid})" stroke-width="6" stroke-linecap="round"/>
-                `,
-                ring: `
-                    <circle cx="100" cy="92" r="32" fill="none" stroke="url(#g-${uid})" stroke-width="9"/>
-                    <circle cx="100" cy="60" r="18" fill="url(#g-${uid})" stroke="#6B4C06" stroke-width="1.5"/>
-                    <circle cx="100" cy="60" r="6" fill="url(#r-${uid})"/>
-                    <circle cx="100" cy="48" r="2.5" fill="url(#e-${uid})"/>
-                    <circle cx="112" cy="60" r="2.5" fill="#3B82F6"/>
-                    <circle cx="100" cy="72" r="2.5" fill="#FACC15"/>
-                    <circle cx="88" cy="60" r="2.5" fill="#FAF7F2"/>
-                `,
-                bangles: `
-                    <ellipse cx="100" cy="76" rx="48" ry="22" fill="none" stroke="url(#g-${uid})" stroke-width="5"/>
-                    <ellipse cx="100" cy="85" rx="48" ry="22" fill="none" stroke="url(#g-${uid})" stroke-width="5"/>
-                    <ellipse cx="100" cy="94" rx="48" ry="22" fill="none" stroke="url(#g-${uid})" stroke-width="5"/>
-                    <ellipse cx="100" cy="103" rx="48" ry="22" fill="none" stroke="url(#g-${uid})" stroke-width="5"/>
-                `
+            const photoByType = {
+                haram: 'https://images.unsplash.com/photo-1707222611620-41c17060c4de?auto=format&fit=crop&w=900&q=85',
+                jhumka: 'https://images.unsplash.com/photo-1774437777777-0e1c93d05239?auto=format&fit=crop&w=900&q=85',
+                kada: 'https://images.unsplash.com/photo-1723361656145-b481be3f9e05?auto=format&fit=crop&w=900&q=85',
+                vanki: 'https://images.unsplash.com/photo-1707222611620-41c17060c4de?auto=format&fit=crop&w=900&q=85',
+                choker: 'https://images.unsplash.com/photo-1707222611620-41c17060c4de?auto=format&fit=crop&w=900&q=85',
+                bridal: 'https://images.unsplash.com/photo-1774437777777-0e1c93d05239?auto=format&fit=crop&w=900&q=85',
+                ring: 'https://images.unsplash.com/photo-1705326455036-0fab8ecba04d?auto=format&fit=crop&w=900&q=85',
+                bangles: 'https://images.unsplash.com/photo-1723361656145-b481be3f9e05?auto=format&fit=crop&w=900&q=85'
             };
-
-            return `
-                <svg viewBox="0 0 200 165" class="${sizeClass} mx-auto drop-shadow-[0_8px_14px_rgba(197,155,39,0.28)] group-hover:scale-105 transition-transform duration-500" xmlns="http://www.w3.org/2000/svg">
-                    ${defs}
-                    ${shapes[type] || shapes.haram}
-                </svg>
-            `;
+            const source = product.customImage || photoByType[product.svgType] || photoByType.haram;
+            return `<img src="${source}" alt="${product.name} — jewelry product photograph" loading="lazy" referrerpolicy="no-referrer" class="${sizeClass} mx-auto object-cover rounded-2xl border border-gold/40 shadow-md group-hover:scale-105 transition-transform duration-500">`;
         }
-
         // ==========================================
         // 3. STOREFRONT CATALOG RENDER & FILTERS
         // ==========================================
@@ -1490,6 +1411,90 @@
         // ==========================================
         // 7. HELPERS & INITIALIZATION
         // ==========================================
+        let firebaseAuth = null;
+        let signedInUser = null;
+        function firebaseReady() {
+            return window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey &&
+                !String(window.FIREBASE_CONFIG.apiKey).includes('REPLACE_') && window.firebase;
+        }
+        function initializeFirebaseAuth() {
+            if (!firebaseReady()) return false;
+            if (!firebaseAuth) {
+                if (!firebase.apps.length) firebase.initializeApp(window.FIREBASE_CONFIG);
+                firebaseAuth = firebase.auth();
+                firebaseAuth.onAuthStateChanged(user => {
+                    signedInUser = user;
+                    const label = document.getElementById('googleAuthLabel');
+                    if (label) label.textContent = user ? (user.displayName || user.email || 'Signed in') : 'Sign in';
+                    const button = document.getElementById('googleAuthButton');
+                    if (button) button.setAttribute('aria-label', user ? 'Sign out' : 'Sign in with Google');
+                });
+            }
+            return true;
+        }
+        async function handleGoogleAuthClick() {
+            if (!initializeFirebaseAuth()) {
+                showToast('Google sign-in needs your Firebase web config in firebase-config.js.');
+                return;
+            }
+            try {
+                if (signedInUser) await firebaseAuth.signOut();
+                else await firebaseAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+            } catch (error) {
+                showToast(error.code === 'auth/unauthorized-domain'
+                    ? 'Add this Vercel domain to Firebase Authentication authorized domains.'
+                    : 'Google sign-in could not complete. Check Firebase setup and try again.');
+            }
+        }
+
+        async function startRazorpayTestCheckout() {
+            if (!cart.length) {
+                showToast('Add jewelry to your bag before checkout.');
+                return;
+            }
+            const name = document.getElementById('custName').value.trim();
+            const phone = document.getElementById('custPhone').value.trim();
+            const address = document.getElementById('custAddress').value.trim();
+            if (!name || !phone || !address) {
+                showToast('Enter your name, phone number, and delivery address before checkout.');
+                return;
+            }
+            try {
+                const response = await fetch('/api/create-order', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ items: cart, currency: 'INR' })
+                });
+                const order = await response.json();
+                if (!response.ok) throw new Error(order.error || 'Test checkout is not configured yet.');
+                if (!window.Razorpay) throw new Error('Razorpay Checkout could not load. Please try again.');
+                const checkout = new Razorpay({
+                    key: order.keyId, amount: order.amount, currency: order.currency,
+                    name: 'Shree Balaji Gold Covering', description: 'Jewelry order (test mode)',
+                    order_id: order.id, prefill: { name, contact: phone },
+                    notes: { delivery_address: address }, theme: { color: '#4A0E17' },
+                    handler: async function (result) {
+                        const verified = await fetch('/api/verify-payment', {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(result)
+                        });
+                        const confirmation = await verified.json();
+                        if (!verified.ok || !confirmation.verified) {
+                            showToast('Payment verification failed. Contact the shop before placing another order.');
+                            return;
+                        }
+                        showToast('Razorpay test payment verified successfully. No real payment was taken.');
+                        cart = [];
+                        saveAndRenderCart();
+                        closeCartDrawer();
+                    }
+                });
+                checkout.on('payment.failed', () => showToast('Test payment did not complete. You can try again.'));
+                checkout.open();
+            } catch (error) {
+                showToast(error.message || 'Could not start Razorpay test checkout.');
+            }
+        }
+
         function toggleMobileMenu() {
             document.getElementById('mobileMenu').classList.toggle('hidden');
         }
@@ -1523,3 +1528,4 @@
     </script>
 </body>
 </html>
+
